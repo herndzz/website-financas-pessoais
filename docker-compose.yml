@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: financas-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-financas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-financas_dev_local}
+      POSTGRES_DB: ${POSTGRES_DB:-financas_pessoais}
+    ports:
+      - "5432:5432"
+    volumes:
+      - financas_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-financas} -d ${POSTGRES_DB:-financas_pessoais}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: financas-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-financas}:${POSTGRES_PASSWORD:-financas_dev_local}@postgres:5432/${POSTGRES_DB:-financas_pessoais}
+      AUTH_SECRET: ${AUTH_SECRET:-troque-este-segredo-em-producao-por-um-valor-com-32-chars}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-demo@financaspessoais.dev}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-Demo@2026!}
+      DEMO_USER_NAME: ${DEMO_USER_NAME:-Ana Clara (Conta Demo)}
+
+volumes:
+  financas_pgdata:
